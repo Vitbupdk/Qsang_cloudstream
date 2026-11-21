@@ -76,7 +76,23 @@ class HoathinhAiYtProvider : MainAPI() {
             .lowercase()
     }
 
+    private fun isRecapOrReviewTitle(title: String): Boolean {
+        val s = title.lowercase()
+        val strong = listOf(
+            "tóm tắt phim", "tom tat phim",
+            "review phim", "recap",
+            "phân tích cốt truyện", "phan tich cot truyen",
+            "giải thích cốt truyện", "giai thich cot truyen",
+            "spoil", "bình luận phim", "binh luan phim"
+        )
+        if (strong.any { s.contains(it) }) return true
+        val hasWeak = Regex("\\b(?:tóm tắt|tom tat|review)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
+        val hasFullHint = Regex("\\b(?:trọn bộ|tron bo|full|tập\\s*1|tap\\s*1)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
+        return hasWeak && !hasFullHint
+    }
+
     private fun isNoiseTitle(title: String): Boolean {
+        if (isRecapOrReviewTitle(title)) return true
         val s = title.lowercase()
         return s.contains("karaoke") ||
             s.contains("nhạc nền") ||
@@ -462,6 +478,51 @@ class HoathinhAiYtProvider : MainAPI() {
         return s
     }
 
+    private suspend fun fetchRelatedRecommendations(vid: String): List<SearchResponse> {
+        if (vid.isEmpty()) return emptyList()
+        val res = requestInnerTube("next", mapOf("videoId" to vid), "WEB") ?: return emptyList()
+        val sr = res.path("contents").path("twoColumnWatchNextResults").path("secondaryResults")
+        val results = sr.path("secondaryResults").path("results").takeIf { it.isArray }
+            ?: sr.path("results").takeIf { it.isArray }
+            ?: return emptyList()
+
+        val out = mutableListOf<SearchResponse>()
+        val seen = HashSet<String>()
+
+        fun processItem(item: JsonNode) {
+            val vm = item.path("lockupViewModel")
+            if (!vm.isMissingNode) {
+                val p = parseLockup(vm) ?: return
+                if (p.kind == "video" && p.durSec >= 1200 && !isNoiseTitle(p.name) && seen.add(p.url)) {
+                    out.add(newAnimeSearchResponse(p.name, p.url, TvType.AnimeMovie) { this.posterUrl = p.cover })
+                }
+                return
+            }
+            val cvr = item.path("compactVideoRenderer")
+            if (!cvr.isMissingNode) {
+                val rVid = cvr.path("videoId").asText("")
+                val title = getRunsText(cvr.path("title"))
+                val durSec = parseDurationSec(getRunsText(cvr.path("lengthText")))
+                if (rVid.isEmpty() || title.isEmpty() || durSec < 1200 || isNoiseTitle(title)) return
+                val rUrl = "$mainUrl/watch?v=$rVid"
+                if (seen.add(rUrl)) {
+                    val cover = pickBestThumb(cvr.path("thumbnail").path("thumbnails"), rVid)
+                    out.add(newAnimeSearchResponse(title, rUrl, TvType.AnimeMovie) { this.posterUrl = cover })
+                }
+            }
+        }
+
+        for (entry in results) {
+            val sub = entry.path("itemSectionRenderer").path("contents")
+            if (sub.isArray) {
+                for (s in sub) processItem(s)
+            } else {
+                processItem(entry)
+            }
+        }
+        return out
+    }
+
     override suspend fun load(url: String): LoadResponse {
         val listId = extractPlaylistId(url)
         if (listId.isNotEmpty()) {
@@ -521,9 +582,13 @@ class HoathinhAiYtProvider : MainAPI() {
                 if (firstN > 0 && lastN > 0 && firstN > lastN) episodes.reverse()
             }
 
+            val firstVid = episodes.firstOrNull()?.data?.let { extractVideoId(it) }.orEmpty()
+            val recs = fetchRelatedRecommendations(firstVid)
+
             return newAnimeLoadResponse(title, url, TvType.Anime) {
                 this.posterUrl = cover
                 this.plot = desc
+                if (recs.isNotEmpty()) this.recommendations = recs
                 addEpisodes(DubStatus.Subbed, episodes)
             }
         }
@@ -563,9 +628,13 @@ class HoathinhAiYtProvider : MainAPI() {
                     }
                 }
             }
+            val firstVid = episodes.firstOrNull()?.data?.let { extractVideoId(it) }.orEmpty()
+            val recs = fetchRelatedRecommendations(firstVid)
+
             return newAnimeLoadResponse(title, url, TvType.Anime) {
                 this.posterUrl = cover
                 this.plot = desc
+                if (recs.isNotEmpty()) this.recommendations = recs
                 addEpisodes(DubStatus.Subbed, episodes)
             }
         }
@@ -584,9 +653,11 @@ class HoathinhAiYtProvider : MainAPI() {
                 this.description = formatDuration(durSec)
             }
         )
+        val recs = fetchRelatedRecommendations(vid)
         return newAnimeLoadResponse(title, "$mainUrl/watch?v=$vid", TvType.AnimeMovie) {
             this.posterUrl = cover
             this.plot = desc
+            if (recs.isNotEmpty()) this.recommendations = recs
             addEpisodes(DubStatus.Subbed, episodes)
         }
     }
@@ -709,6 +780,103 @@ class HoathinhAiYtProvider : MainAPI() {
         return toHlsDataUri(master)
     }
 
+    private data class VttCue(
+        val startMs: Long,
+        val endMs: Long,
+        val timingLine: String,
+        val text: String
+    )
+
+    private fun parseVttTimeMs(ts: String): Long {
+        val clean = ts.trim().replace(',', '.')
+        val parts = clean.split(":")
+        if (parts.size !in 2..3) return -1L
+        val secParts = parts.last().split(".")
+        val sec = secParts[0].toLongOrNull() ?: return -1L
+        val ms = if (secParts.size > 1) secParts[1].padEnd(3, '0').take(3).toLongOrNull() ?: 0L else 0L
+        val min = parts[parts.size - 2].toLongOrNull() ?: return -1L
+        val hr = if (parts.size == 3) parts[0].toLongOrNull() ?: 0L else 0L
+        return ((hr * 3600L + min * 60L + sec) * 1000L) + ms
+    }
+
+    private fun parseVttCues(vtt: String): List<VttCue> {
+        val cues = ArrayList<VttCue>()
+        val lines = vtt.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i].trim()
+            if (line.contains("-->")) {
+                val arrowIdx = line.indexOf("-->")
+                val startStr = line.substring(0, arrowIdx).trim()
+                val rest = line.substring(arrowIdx + 3).trim()
+                val endStr = rest.split(Regex("\\s+")).firstOrNull().orEmpty()
+                val startMs = parseVttTimeMs(startStr)
+                val endMs = parseVttTimeMs(endStr)
+                i++
+                val textLines = ArrayList<String>()
+                while (i < lines.size && lines[i].isNotBlank()) {
+                    val cleaned = lines[i].replace(Regex("<[^>]+>"), "").trim()
+                    if (cleaned.isNotEmpty()) textLines.add(cleaned)
+                    i++
+                }
+                val txt = cleanText(textLines.joinToString(" "))
+                if (startMs >= 0 && endMs > startMs && txt.isNotEmpty()) {
+                    cues.add(VttCue(startMs, endMs, line, txt))
+                }
+            } else {
+                i++
+            }
+        }
+        return cues
+    }
+
+    private suspend fun buildBilingualVttDataUri(viUrl: String, origUrl: String): String? {
+        return try {
+            val viRaw = app.get(viUrl, timeout = 5).text
+            val origRaw = app.get(origUrl, timeout = 5).text
+            if (viRaw.isBlank() || origRaw.isBlank()) return null
+            val viCues = parseVttCues(viRaw)
+            val origCues = parseVttCues(origRaw)
+            if (viCues.isEmpty()) return null
+
+            val sb = StringBuilder("WEBVTT\n\n")
+            for ((idx, vc) in viCues.withIndex()) {
+                var bestOrig = ""
+                var bestOverlap = 0L
+                for (oc in origCues) {
+                    val overlap = min(vc.endMs, oc.endMs) - maxOf(vc.startMs, oc.startMs)
+                    if (overlap > bestOverlap) {
+                        bestOverlap = overlap
+                        bestOrig = oc.text
+                    }
+                }
+                if (bestOrig.isEmpty() && idx < origCues.size) {
+                    bestOrig = origCues[idx].text
+                }
+                sb.append(vc.timingLine).append("\n")
+                sb.append(vc.text)
+                if (bestOrig.isNotEmpty() && bestOrig != vc.text) {
+                    sb.append("\n").append(bestOrig)
+                }
+                sb.append("\n\n")
+            }
+            val b64 = Base64.encodeToString(sb.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            "data:text/vtt;base64,$b64"
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun getCodecFamily(mimeType: String): String {
+        val m = mimeType.lowercase()
+        return when {
+            m.contains("avc1") -> "avc1"
+            m.contains("av01") -> "av01"
+            m.contains("vp9") || m.contains("vp09") -> "vp9"
+            else -> ""
+        }
+    }
+
     override suspend fun loadLinks(
         data: String,
         isCasting: Boolean,
@@ -725,23 +893,44 @@ class HoathinhAiYtProvider : MainAPI() {
             val sd = res.path("streamingData")
             if (sd.isMissingNode) continue
 
-            // Subtitles + auto-translated Vietnamese
+            // Subtitles + auto-translated (vi, en, zh-Hans) + bilingual
             val captions = res.path("captions").path("playerCaptionsTracklistRenderer").path("captionTracks")
             if (captions.isArray) {
-                var hasVi = false
+                var viOrigUrl = ""
+                var enOrigUrl = ""
+                var zhOrigUrl = ""
                 var translatable = ""
+                var origForBilingual = ""
                 for (ct in captions) {
                     val base = ct.path("baseUrl").asText("")
                     if (base.isEmpty()) continue
                     val vtt = if (base.contains("fmt=")) base.replace(Regex("fmt=[^&]*"), "fmt=vtt") else "$base&fmt=vtt"
                     val langCode = ct.path("languageCode").asText("")
                     val label = getRunsText(ct.path("name")).ifEmpty { langCode }
-                    if (langCode.startsWith("vi")) hasVi = true
+                    if (langCode.startsWith("vi") && viOrigUrl.isEmpty()) viOrigUrl = vtt
+                    if (langCode.startsWith("en") && enOrigUrl.isEmpty()) enOrigUrl = vtt
+                    if (langCode.startsWith("zh") && zhOrigUrl.isEmpty()) zhOrigUrl = vtt
+                    if (!langCode.startsWith("vi") && origForBilingual.isEmpty()) origForBilingual = vtt
                     if (translatable.isEmpty() && ct.path("isTranslatable").asBoolean(true)) translatable = vtt
                     subtitleCallback.invoke(newSubtitleFile(label, vtt))
                 }
-                if (!hasVi && translatable.isNotEmpty()) {
-                    subtitleCallback.invoke(newSubtitleFile("Tiếng Việt (Tự dịch)", "$translatable&tlang=vi"))
+                if (translatable.isNotEmpty()) {
+                    if (viOrigUrl.isEmpty()) {
+                        subtitleCallback.invoke(newSubtitleFile("Tiếng Việt (Tự dịch)", "$translatable&tlang=vi"))
+                    }
+                    if (enOrigUrl.isEmpty()) {
+                        subtitleCallback.invoke(newSubtitleFile("English (Auto)", "$translatable&tlang=en"))
+                    }
+                    if (zhOrigUrl.isEmpty()) {
+                        subtitleCallback.invoke(newSubtitleFile("中文 (Auto)", "$translatable&tlang=zh-Hans"))
+                    }
+                }
+                val viUrl = viOrigUrl.ifEmpty { if (translatable.isNotEmpty()) "$translatable&tlang=vi" else "" }
+                val origUrl = origForBilingual.ifEmpty { translatable }
+                if (viUrl.isNotEmpty() && origUrl.isNotEmpty() && viUrl != origUrl) {
+                    buildBilingualVttDataUri(viUrl, origUrl)?.let { bilingualUri ->
+                        subtitleCallback.invoke(newSubtitleFile("Song ngữ (Việt + Gốc)", bilingualUri))
+                    }
                 }
             }
 
@@ -773,7 +962,7 @@ class HoathinhAiYtProvider : MainAPI() {
                 }
             }
 
-            // Adaptive 1080p / 720p Master fMP4 HLS (Video + Audio) via sidx
+            // Adaptive 2160p / 1440p / 1080p / 720p Master fMP4 HLS (Video + Audio) via sidx
             val adaptive = sd.path("adaptiveFormats")
             if (adaptive.isArray) {
                 var bestAudio: JsonNode? = null
@@ -792,8 +981,8 @@ class HoathinhAiYtProvider : MainAPI() {
                 } else null
 
                 if (audioM3u8 != null) {
-                    for (targetH in listOf(1080, 720)) {
-                        val vf = adaptive.firstOrNull {
+                    for (targetH in listOf(2160, 1440, 1080, 720)) {
+                        val candidates = adaptive.filter {
                             val qLbl = it.path("qualityLabel").asText("")
                             val qH = Regex("(\\d{3,4})p", RegexOption.IGNORE_CASE).find(qLbl)?.groupValues?.get(1)?.toIntOrNull()
                                 ?: it.path("height").asInt(0)
@@ -801,23 +990,47 @@ class HoathinhAiYtProvider : MainAPI() {
                                 qH == targetH &&
                                 it.has("url") && it.has("initRange") && it.has("indexRange")
                         }
-                        if (vf != null) {
+                        if (candidates.isEmpty()) continue
+
+                        val codecOrder = listOf("avc1", "av01")
+                        for (codecFam in codecOrder) {
+                            val vf = candidates.firstOrNull { getCodecFamily(it.path("mimeType").asText("")) == codecFam }
+                                ?: continue
                             val vInit = "${vf.path("initRange").path("start").asText()}-${vf.path("initRange").path("end").asText()}"
                             val vIdx = "${vf.path("indexRange").path("start").asText()}-${vf.path("indexRange").path("end").asText()}"
-                            val videoM3u8 = buildFmp4MediaM3u8Text(vf.path("url").asText(), vInit, vIdx, 2)
-                            if (videoM3u8 != null) {
-                                val w = if (targetH == 1080) 1920 else 1280
-                                val bw = if (targetH == 1080) 3500000 else 1800000
-                                val codecs = if (targetH == 1080) "avc1.640028,mp4a.40.2" else "avc1.4D401F,mp4a.40.2"
-                                val masterUri = buildFmp4MasterDataUri(videoM3u8, audioM3u8, w, targetH, bw, codecs)
-                                callback.invoke(
-                                    newExtractorLink(name, "$name ${targetH}p (fMP4 HLS)", masterUri, ExtractorLinkType.M3U8) {
-                                        this.headers = ytHeaders
-                                        this.quality = targetH
-                                    }
-                                )
-                                found = true
+                            val videoM3u8 = buildFmp4MediaM3u8Text(vf.path("url").asText(), vInit, vIdx, 2) ?: continue
+
+                            val defaultW = when (targetH) {
+                                2160 -> 3840
+                                1440 -> 2560
+                                1080 -> 1920
+                                else -> 1280
                             }
+                            val defaultBw = when (targetH) {
+                                2160 -> 14000000
+                                1440 -> 7500000
+                                1080 -> 3500000
+                                else -> 1800000
+                            }
+                            val w = vf.path("width").asInt(0).takeIf { it > 0 } ?: defaultW
+                            val h = vf.path("height").asInt(0).takeIf { it > 0 } ?: targetH
+                            val bw = vf.path("bitrate").asInt(0).takeIf { it > 0 } ?: defaultBw
+                            val codecs = when (codecFam) {
+                                "av01" -> "av01.0.12M.08,mp4a.40.2"
+                                else -> when {
+                                    targetH >= 1080 -> "avc1.640028,mp4a.40.2"
+                                    else -> "avc1.4D401F,mp4a.40.2"
+                                }
+                            }
+                            val codecLabel = if (codecFam == "av01") "AV1" else "H.264"
+                            val masterUri = buildFmp4MasterDataUri(videoM3u8, audioM3u8, w, h, bw, codecs)
+                            callback.invoke(
+                                newExtractorLink(name, "$name ${targetH}p $codecLabel (fMP4 HLS)", masterUri, ExtractorLinkType.M3U8) {
+                                    this.headers = ytHeaders
+                                    this.quality = targetH
+                                }
+                            )
+                            found = true
                         }
                     }
                 }
