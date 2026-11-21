@@ -639,8 +639,9 @@ class HoathinhAiYtProvider : MainAPI() {
                     lines.add("#EXTM3U")
                     lines.add("#EXT-X-VERSION:7")
                     var maxDur = 1
-                    val effGroup = maxOf(groupCount, (raw.size + 219) / 220)
-                    val maxGroupBytes = 8L * 1024L * 1024L
+                    val effGroup = groupCount.coerceAtLeast(1)
+                    val maxGroupBytes = 2L * 1024L * 1024L
+                    val maxGroupDur = 20.0
                     val grouped = ArrayList<Triple<Long, Long, Double>>()
                     var idx = 0
                     while (idx < raw.size) {
@@ -652,6 +653,7 @@ class HoathinhAiYtProvider : MainAPI() {
                         while (j < limit) {
                             val nextEnd = raw[j].second
                             if ((nextEnd - startByte + 1L) > maxGroupBytes) break
+                            if ((sum + raw[j].third) > maxGroupDur) break
                             endByte = nextEnd
                             sum += raw[j].third
                             j++
@@ -786,7 +788,7 @@ class HoathinhAiYtProvider : MainAPI() {
                 val audioM3u8 = if (bestAudio != null) {
                     val aInit = "${bestAudio.path("initRange").path("start").asText()}-${bestAudio.path("initRange").path("end").asText()}"
                     val aIdx = "${bestAudio.path("indexRange").path("start").asText()}-${bestAudio.path("indexRange").path("end").asText()}"
-                    buildFmp4MediaM3u8Text(bestAudio.path("url").asText(), aInit, aIdx, 16)
+                    buildFmp4MediaM3u8Text(bestAudio.path("url").asText(), aInit, aIdx, 2)
                 } else null
 
                 if (audioM3u8 != null) {
@@ -802,7 +804,7 @@ class HoathinhAiYtProvider : MainAPI() {
                         if (vf != null) {
                             val vInit = "${vf.path("initRange").path("start").asText()}-${vf.path("initRange").path("end").asText()}"
                             val vIdx = "${vf.path("indexRange").path("start").asText()}-${vf.path("indexRange").path("end").asText()}"
-                            val videoM3u8 = buildFmp4MediaM3u8Text(vf.path("url").asText(), vInit, vIdx, 6)
+                            val videoM3u8 = buildFmp4MediaM3u8Text(vf.path("url").asText(), vInit, vIdx, 2)
                             if (videoM3u8 != null) {
                                 val w = if (targetH == 1080) 1920 else 1280
                                 val bw = if (targetH == 1080) 3500000 else 1800000
