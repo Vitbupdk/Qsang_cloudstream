@@ -11,6 +11,7 @@ import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -52,6 +53,9 @@ class HoathinhAiYtProvider : MainAPI() {
 
         private var cachedVisitorData: String = ""
         private val pageTokenCache = HashMap<String, String>()
+        private data class CachedLoad(val response: LoadResponse, val timestampMs: Long)
+        private val loadCache = ConcurrentHashMap<String, CachedLoad>()
+        private const val LOAD_CACHE_TTL_MS = 30L * 60L * 1000L
     }
 
     override val mainPage = mainPageOf(
@@ -62,6 +66,12 @@ class HoathinhAiYtProvider : MainAPI() {
         "min:10800:video:hoạt hình AI Trung Quốc full trọn bộ thuyết minh" to "Marathon Trên 3 Tiếng",
         "sort:view_count:video:hoạt hình AI Trung Quốc full thuyết minh" to "Top Xem Nhiều Nhất",
         "sort:upload_date:video:hoạt hình AI tu tiên thuyết minh" to "Mới Ra Trong Tuần",
+        "video:hoạt hình AI tu tiên phàm nhân thuyết minh" to "Tu Tiên - Phàm Nhân",
+        "video:hoạt hình AI hệ thống thức tỉnh thuyết minh" to "Hệ Thống - Thức Tỉnh",
+        "video:hoạt hình AI xuyên không trọng sinh thuyết minh" to "Xuyên Không - Trọng Sinh",
+        "video:hoạt hình AI mạt thế sinh tồn thuyết minh" to "Mạt Thế - Sinh Tồn",
+        "video:hoạt hình AI Trung Quốc 4K 2K 60fps thuyết minh" to "Siêu Nét 2K / 4K",
+        "video:hoạt hình AI Trung Quốc trọn bộ full end thuyết minh" to "Trọn Bộ Full End",
         "channels:featured" to "Kênh Tuyển Chọn"
     )
 
@@ -523,7 +533,100 @@ class HoathinhAiYtProvider : MainAPI() {
         return out
     }
 
+    private data class ChapterEntry(val startSec: Int, val label: String)
+
+    private fun parseTimestampsFromText(rawText: String, durSec: Int): List<ChapterEntry> {
+        if (rawText.isBlank()) return emptyList()
+        val tsRegex = Regex("(?:^|\\s)(\\d{1,2}:\\d{2}(?::\\d{2})?)\\b")
+        val seen = HashSet<Int>()
+        val out = ArrayList<ChapterEntry>()
+        for (line in rawText.replace("\r\n", "\n").split("\n")) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            val m = tsRegex.find(trimmed) ?: continue
+            val sec = parseDurationSec(m.groupValues[1])
+            if (sec < 0 || (durSec > 0 && sec >= durSec)) continue
+            if (!seen.add(sec)) continue
+            val rawLabel = cleanText(
+                trimmed.replaceFirst(m.groupValues[1], "")
+                    .trim('-', '–', '—', ':', '|', '•', '.', ' ')
+            )
+            val label = rawLabel.ifEmpty { "Phần ${out.size + 1}" }
+            out.add(ChapterEntry(sec, label))
+        }
+        return out.sortedBy { it.startSec }
+    }
+
+    private suspend fun fetchTimestampsFromComments(vid: String, durSec: Int): List<ChapterEntry> {
+        if (vid.isEmpty()) return emptyList()
+        val nextRes = requestInnerTube("next", mapOf("videoId" to vid), "WEB") ?: return emptyList()
+        val contents = nextRes.path("contents").path("twoColumnWatchNextResults")
+            .path("results").path("results").path("contents")
+        var commentTok = ""
+        if (contents.isArray) {
+            for (entry in contents) {
+                val isr = entry.path("itemSectionRenderer")
+                val targetId = isr.path("targetId").asText("")
+                val secId = isr.path("sectionIdentifier").asText("")
+                if (targetId.contains("comment", ignoreCase = true) || secId.contains("comment", ignoreCase = true)) {
+                    val tok = extractContinuation(isr.path("contents"))
+                    if (tok.isNotEmpty()) {
+                        commentTok = tok
+                        break
+                    }
+                }
+            }
+        }
+        if (commentTok.isEmpty()) return emptyList()
+
+        val cmtRes = requestInnerTube("next", mapOf("continuation" to commentTok), "WEB") ?: return emptyList()
+        val commentTexts = ArrayList<String>()
+
+        val mutations = cmtRes.path("frameworkUpdates").path("entityBatchUpdate").path("mutations")
+        if (mutations.isArray) {
+            for (mut in mutations) {
+                val content = mut.path("payload").path("commentEntityPayload")
+                    .path("properties").path("content").path("content").asText("")
+                if (content.isNotBlank()) {
+                    commentTexts.add(content)
+                    if (commentTexts.size >= 10) break
+                }
+            }
+        }
+
+        if (commentTexts.isEmpty()) {
+            val endpoints = cmtRes.path("onResponseReceivedEndpoints")
+            if (endpoints.isArray) {
+                for (ep in endpoints) {
+                    val items = ep.path("reloadContinuationItemsCommand").path("continuationItems").takeIf { it.isArray }
+                        ?: ep.path("appendContinuationItemsAction").path("continuationItems").takeIf { it.isArray }
+                        ?: continue
+                    for (it in items) {
+                        val cr = it.path("commentThreadRenderer").path("comment").path("commentRenderer")
+                        val txt = getRunsText(cr.path("contentText"))
+                        if (txt.isNotBlank()) {
+                            commentTexts.add(txt)
+                            if (commentTexts.size >= 10) break
+                        }
+                    }
+                    if (commentTexts.size >= 10) break
+                }
+            }
+        }
+
+        for (txt in commentTexts) {
+            val parsed = parseTimestampsFromText(txt, durSec)
+            if (parsed.size >= 2) return parsed
+        }
+        return emptyList()
+    }
+
     override suspend fun load(url: String): LoadResponse {
+        val now = System.currentTimeMillis()
+        loadCache[url]?.let { cached ->
+            if (now - cached.timestampMs < LOAD_CACHE_TTL_MS) return cached.response
+            loadCache.remove(url)
+        }
         val listId = extractPlaylistId(url)
         if (listId.isNotEmpty()) {
             val episodes = mutableListOf<Episode>()
@@ -585,12 +688,14 @@ class HoathinhAiYtProvider : MainAPI() {
             val firstVid = episodes.firstOrNull()?.data?.let { extractVideoId(it) }.orEmpty()
             val recs = fetchRelatedRecommendations(firstVid)
 
-            return newAnimeLoadResponse(title, url, TvType.Anime) {
+            val resp = newAnimeLoadResponse(title, url, TvType.Anime) {
                 this.posterUrl = cover
                 this.plot = desc
                 if (recs.isNotEmpty()) this.recommendations = recs
                 addEpisodes(DubStatus.Subbed, episodes)
             }
+            loadCache[url] = CachedLoad(resp, System.currentTimeMillis())
+            return resp
         }
 
         val cid = extractChannelId(url)
@@ -631,35 +736,71 @@ class HoathinhAiYtProvider : MainAPI() {
             val firstVid = episodes.firstOrNull()?.data?.let { extractVideoId(it) }.orEmpty()
             val recs = fetchRelatedRecommendations(firstVid)
 
-            return newAnimeLoadResponse(title, url, TvType.Anime) {
+            val resp = newAnimeLoadResponse(title, url, TvType.Anime) {
                 this.posterUrl = cover
                 this.plot = desc
                 if (recs.isNotEmpty()) this.recommendations = recs
                 addEpisodes(DubStatus.Subbed, episodes)
             }
+            loadCache[url] = CachedLoad(resp, System.currentTimeMillis())
+            return resp
         }
 
         val vid = extractVideoId(url)
         val pRes = requestInnerTube("player", mapOf("videoId" to vid), "WEB")
         val vd = pRes?.path("videoDetails")
         val title = cleanText(vd?.path("title")?.asText("Video $vid"))
-        val desc = cleanText(vd?.path("shortDescription")?.asText(""))
+        val rawDesc = vd?.path("shortDescription")?.asText("") ?: ""
+        val desc = cleanText(rawDesc)
         val cover = pickBestThumb(vd?.path("thumbnail")?.path("thumbnails"), vid)
         val durSec = vd?.path("lengthSeconds")?.asInt(0) ?: 0
-        val episodes = listOf(
+
+        val episodes = mutableListOf(
             newEpisode("$mainUrl/watch?v=$vid") {
                 this.name = "Xem Bản Full"
                 this.episode = 1
                 this.description = formatDuration(durSec)
             }
         )
+
+        var chapters = parseTimestampsFromText(rawDesc, durSec)
+        if (chapters.size < 2) {
+            val cmtChapters = fetchTimestampsFromComments(vid, durSec)
+            if (cmtChapters.size >= 2) chapters = cmtChapters
+        }
+        if (chapters.size < 2 && durSec >= 3600) {
+            val splitList = ArrayList<ChapterEntry>()
+            var t = 0
+            var part = 1
+            while (t < durSec) {
+                splitList.add(ChapterEntry(t, "Phần $part"))
+                t += 1800
+                part++
+            }
+            chapters = splitList
+        }
+        if (chapters.size >= 2) {
+            for ((idx, ch) in chapters.withIndex()) {
+                val tsText = formatDuration(ch.startSec).ifEmpty { "00:00" }
+                episodes.add(
+                    newEpisode("$mainUrl/watch?v=$vid&t=${ch.startSec}") {
+                        this.name = "${ch.label} ($tsText)"
+                        this.episode = idx + 2
+                        this.description = tsText
+                    }
+                )
+            }
+        }
+
         val recs = fetchRelatedRecommendations(vid)
-        return newAnimeLoadResponse(title, "$mainUrl/watch?v=$vid", TvType.AnimeMovie) {
+        val resp = newAnimeLoadResponse(title, "$mainUrl/watch?v=$vid", TvType.AnimeMovie) {
             this.posterUrl = cover
             this.plot = desc
             if (recs.isNotEmpty()) this.recommendations = recs
             addEpisodes(DubStatus.Subbed, episodes)
         }
+        loadCache[url] = CachedLoad(resp, System.currentTimeMillis())
+        return resp
     }
 
     private fun u32(b: ByteArray, o: Int): Long =
