@@ -173,10 +173,11 @@ class HoathinhAiYtProvider : MainAPI() {
         }
     }
 
-    private suspend fun requestInnerTube(
+    private suspend fun requestInnerTubeOnce(
         action: String,
         payload: Map<String, Any>,
-        clientType: String = "WEB"
+        clientType: String,
+        visitorData: String
     ): JsonNode? {
         return try {
             val bodyMap = HashMap<String, Any>(payload)
@@ -215,9 +216,8 @@ class HoathinhAiYtProvider : MainAPI() {
             }
             clientMap["hl"] = "vi"
             clientMap["gl"] = "VN"
+            if (visitorData.isNotEmpty()) clientMap["visitorData"] = visitorData
             if (action == "player" && clientType != "WEB") {
-                val vd = fetchVisitorData()
-                if (vd.isNotEmpty()) clientMap["visitorData"] = vd
                 bodyMap["contentCheckOk"] = true
                 bodyMap["racyCheckOk"] = true
             }
@@ -239,6 +239,23 @@ class HoathinhAiYtProvider : MainAPI() {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    private suspend fun requestInnerTube(
+        action: String,
+        payload: Map<String, Any>,
+        clientType: String = "WEB"
+    ): JsonNode? {
+        val j = requestInnerTubeOnce(action, payload, clientType, "")
+        if (action == "player" && clientType != "WEB") {
+            if (j == null || j.path("streamingData").isMissingNode) {
+                val vd = fetchVisitorData()
+                if (vd.isNotEmpty()) {
+                    return requestInnerTubeOnce(action, payload, clientType, vd)
+                }
+            }
+        }
+        return j
     }
 
     private suspend fun fetchJsonSafe(url: String, timeoutSec: Long = 6): JsonNode? {
@@ -622,16 +639,27 @@ class HoathinhAiYtProvider : MainAPI() {
                     lines.add("#EXTM3U")
                     lines.add("#EXT-X-VERSION:7")
                     var maxDur = 1
+                    val effGroup = maxOf(groupCount, (raw.size + 219) / 220)
+                    val maxGroupBytes = 8L * 1024L * 1024L
                     val grouped = ArrayList<Triple<Long, Long, Double>>()
                     var idx = 0
                     while (idx < raw.size) {
-                        val endIdx = min(idx + groupCount - 1, raw.size - 1)
-                        var sum = 0.0
-                        for (j in idx..endIdx) sum += raw[j].third
+                        val startByte = raw[idx].first
+                        var endByte = raw[idx].second
+                        var sum = raw[idx].third
+                        var j = idx + 1
+                        val limit = min(idx + effGroup, raw.size)
+                        while (j < limit) {
+                            val nextEnd = raw[j].second
+                            if ((nextEnd - startByte + 1L) > maxGroupBytes) break
+                            endByte = nextEnd
+                            sum += raw[j].third
+                            j++
+                        }
                         val d = ceil(sum).toInt()
                         if (d > maxDur) maxDur = d
-                        grouped.add(Triple(raw[idx].first, raw[endIdx].second, sum))
-                        idx += groupCount
+                        grouped.add(Triple(startByte, endByte, sum))
+                        idx = j
                     }
                     lines.add("#EXT-X-TARGETDURATION:$maxDur")
                     lines.add("#EXT-X-MEDIA-SEQUENCE:0")
@@ -758,20 +786,23 @@ class HoathinhAiYtProvider : MainAPI() {
                 val audioM3u8 = if (bestAudio != null) {
                     val aInit = "${bestAudio.path("initRange").path("start").asText()}-${bestAudio.path("initRange").path("end").asText()}"
                     val aIdx = "${bestAudio.path("indexRange").path("start").asText()}-${bestAudio.path("indexRange").path("end").asText()}"
-                    buildFmp4MediaM3u8Text(bestAudio.path("url").asText(), aInit, aIdx, 4)
+                    buildFmp4MediaM3u8Text(bestAudio.path("url").asText(), aInit, aIdx, 16)
                 } else null
 
                 if (audioM3u8 != null) {
                     for (targetH in listOf(1080, 720)) {
                         val vf = adaptive.firstOrNull {
+                            val qLbl = it.path("qualityLabel").asText("")
+                            val qH = Regex("(\\d{3,4})p", RegexOption.IGNORE_CASE).find(qLbl)?.groupValues?.get(1)?.toIntOrNull()
+                                ?: it.path("height").asInt(0)
                             it.path("mimeType").asText("").contains("video/mp4") &&
-                                it.path("height").asInt(0) == targetH &&
+                                qH == targetH &&
                                 it.has("url") && it.has("initRange") && it.has("indexRange")
                         }
                         if (vf != null) {
                             val vInit = "${vf.path("initRange").path("start").asText()}-${vf.path("initRange").path("end").asText()}"
                             val vIdx = "${vf.path("indexRange").path("start").asText()}-${vf.path("indexRange").path("end").asText()}"
-                            val videoM3u8 = buildFmp4MediaM3u8Text(vf.path("url").asText(), vInit, vIdx, 3)
+                            val videoM3u8 = buildFmp4MediaM3u8Text(vf.path("url").asText(), vInit, vIdx, 6)
                             if (videoM3u8 != null) {
                                 val w = if (targetH == 1080) 1920 else 1280
                                 val bw = if (targetH == 1080) 3500000 else 1800000
