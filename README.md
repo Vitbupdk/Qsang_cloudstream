@@ -16,3 +16,4 @@ Kho extension Cloudstream tiếng Việt — Phim, Hoạt hình 3D Trung Quốc,
 | Tên nguồn | Mô tả | Trạng thái |
 | :--- | :--- | :--- |
 | **HHKUNGFU** (`HhkungfuProvider`) | Hoạt hình 3D Kungfu Trung Quốc Vietsub & Thuyết Minh (`hhkungfu.ee` + PhimAPI HLS + HHTQ HD) | Hoạt động |
+| **Hoạt Hình AI YouTube** (`HoathinhAiYtProvider`) | Hoạt hình AI Trung Quốc dài tập trên YouTube (Playlist, Bản Full >= 20 phút, Marathon, Kênh tuyển chọn, fMP4 HLS & Phụ đề Tiếng Việt) | Hoạt động |
