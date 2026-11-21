@@ -68,7 +68,7 @@ class Hh3dProvider : MainAPI() {
         val title = a.selectFirst("h3.movie-title, h2.entry-title, .movie-title")?.text()?.trim()
             .takeUnless { it.isNullOrEmpty() }
             ?: a.attr("title").trim().takeUnless { it.isEmpty() }
-            ?: img?.attr("alt")?.trim().takeUnless { it.isEmpty() }
+            ?: img?.attr("alt")?.trim().takeUnless { it.isNullOrEmpty() }
             ?: return null
 
         val cover = img?.let {
