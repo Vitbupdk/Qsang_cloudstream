@@ -1,0 +1,8 @@
+{
+  "name": "Qsang Cloudstream Repository",
+  "description": "Kho extension Cloudstream tiếng Việt — Phim, Hoạt hình 3D Trung Quốc, Vietsub & Thuyết Minh (port từ Qsang_vbook)",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/qsang2025/Qsang_cloudstream/builds/plugins.json"
+  ]
+}
