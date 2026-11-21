@@ -583,7 +583,7 @@ class HoathinhAiYtProvider : MainAPI() {
     private fun u16(b: ByteArray, o: Int): Int =
         ((b[o].toInt() and 0xFF) shl 8) or (b[o + 1].toInt() and 0xFF)
 
-    private suspend fun buildFmp4HlsDataUri(baseUrl: String, initRange: String, indexRange: String, groupCount: Int): String? {
+    private suspend fun buildFmp4MediaM3u8Text(baseUrl: String, initRange: String, indexRange: String, groupCount: Int): String? {
         val idxParts = indexRange.split("-")
         if (idxParts.size != 2) return null
         val indexEnd = idxParts[1].toLongOrNull() ?: return null
@@ -643,9 +643,7 @@ class HoathinhAiYtProvider : MainAPI() {
                         lines.add("$baseUrl&range=$s-$e")
                     }
                     lines.add("#EXT-X-ENDLIST")
-                    val m3u8 = lines.joinToString("\n")
-                    val b64 = Base64.encodeToString(m3u8.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                    return "data:application/x-mpegurl;base64,$b64"
+                    return lines.joinToString("\n")
                 }
                 if (sz < 8) break
                 pos += sz
@@ -654,6 +652,31 @@ class HoathinhAiYtProvider : MainAPI() {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    private fun toHlsDataUri(m3u8Text: String): String {
+        val b64 = Base64.encodeToString(m3u8Text.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        return "data:application/x-mpegurl;base64,$b64"
+    }
+
+    private fun buildFmp4MasterDataUri(
+        videoM3u8: String,
+        audioM3u8: String,
+        width: Int,
+        height: Int,
+        bandwidth: Int,
+        codecs: String
+    ): String {
+        val vUri = toHlsDataUri(videoM3u8)
+        val aUri = toHlsDataUri(audioM3u8)
+        val master = """
+            #EXTM3U
+            #EXT-X-VERSION:7
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Default",DEFAULT=YES,AUTOSELECT=YES,URI="$aUri"
+            #EXT-X-STREAM-INF:BANDWIDTH=$bandwidth,RESOLUTION=${width}x$height,CODECS="$codecs",AUDIO="aud"
+            $vUri
+        """.trimIndent()
+        return toHlsDataUri(master)
     }
 
     override suspend fun loadLinks(
@@ -720,7 +743,7 @@ class HoathinhAiYtProvider : MainAPI() {
                 }
             }
 
-            // Adaptive 1080p / 720p fMP4 HLS via sidx
+            // Adaptive 1080p / 720p Master fMP4 HLS (Video + Audio) via sidx
             val adaptive = sd.path("adaptiveFormats")
             if (adaptive.isArray) {
                 var bestAudio: JsonNode? = null
@@ -732,24 +755,36 @@ class HoathinhAiYtProvider : MainAPI() {
                         }
                     }
                 }
-                for (targetH in listOf(1080, 720)) {
-                    val vf = adaptive.firstOrNull {
-                        it.path("mimeType").asText("").contains("video/mp4") &&
-                            it.path("height").asInt(0) == targetH &&
-                            it.has("url") && it.has("initRange") && it.has("indexRange")
-                    }
-                    if (vf != null) {
-                        val vInit = "${vf.path("initRange").path("start").asText()}-${vf.path("initRange").path("end").asText()}"
-                        val vIdx = "${vf.path("indexRange").path("start").asText()}-${vf.path("indexRange").path("end").asText()}"
-                        val dataUri = buildFmp4HlsDataUri(vf.path("url").asText(), vInit, vIdx, 3)
-                        if (dataUri != null) {
-                            callback.invoke(
-                                newExtractorLink(name, "$name ${targetH}p (fMP4 HLS)", dataUri, ExtractorLinkType.M3U8) {
-                                    this.headers = ytHeaders
-                                    this.quality = targetH
-                                }
-                            )
-                            found = true
+                val audioM3u8 = if (bestAudio != null) {
+                    val aInit = "${bestAudio.path("initRange").path("start").asText()}-${bestAudio.path("initRange").path("end").asText()}"
+                    val aIdx = "${bestAudio.path("indexRange").path("start").asText()}-${bestAudio.path("indexRange").path("end").asText()}"
+                    buildFmp4MediaM3u8Text(bestAudio.path("url").asText(), aInit, aIdx, 4)
+                } else null
+
+                if (audioM3u8 != null) {
+                    for (targetH in listOf(1080, 720)) {
+                        val vf = adaptive.firstOrNull {
+                            it.path("mimeType").asText("").contains("video/mp4") &&
+                                it.path("height").asInt(0) == targetH &&
+                                it.has("url") && it.has("initRange") && it.has("indexRange")
+                        }
+                        if (vf != null) {
+                            val vInit = "${vf.path("initRange").path("start").asText()}-${vf.path("initRange").path("end").asText()}"
+                            val vIdx = "${vf.path("indexRange").path("start").asText()}-${vf.path("indexRange").path("end").asText()}"
+                            val videoM3u8 = buildFmp4MediaM3u8Text(vf.path("url").asText(), vInit, vIdx, 3)
+                            if (videoM3u8 != null) {
+                                val w = if (targetH == 1080) 1920 else 1280
+                                val bw = if (targetH == 1080) 3500000 else 1800000
+                                val codecs = if (targetH == 1080) "avc1.640028,mp4a.40.2" else "avc1.4D401F,mp4a.40.2"
+                                val masterUri = buildFmp4MasterDataUri(videoM3u8, audioM3u8, w, targetH, bw, codecs)
+                                callback.invoke(
+                                    newExtractorLink(name, "$name ${targetH}p (fMP4 HLS)", masterUri, ExtractorLinkType.M3U8) {
+                                        this.headers = ytHeaders
+                                        this.quality = targetH
+                                    }
+                                )
+                                found = true
+                            }
                         }
                     }
                 }
