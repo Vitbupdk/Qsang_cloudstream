@@ -43,6 +43,7 @@ class HhkungfuProvider : MainAPI() {
         "$mainUrl/moi-cap-nhat" to "Mới Cập Nhật",
         "$mainUrl/top-xem-nhieu" to "Top Xem Nhiều",
         "$mainUrl/hoan-thanh" to "Hoàn Thành",
+        "$mainUrl/lich-chieu" to "Lịch Chiếu",
         "$mainUrl/category/tu-tien" to "Tu Tiên",
         "$mainUrl/category/luyen-cap" to "Luyện Cấp",
         "$mainUrl/category/trung-sinh" to "Trùng Sinh",

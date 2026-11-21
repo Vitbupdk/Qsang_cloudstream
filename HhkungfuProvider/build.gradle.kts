@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     description = "HHKUNGFU (hhkungfu.ee) — Xem phim hoạt hình 3D Kungfu Trung Quốc Vietsub & Thuyết Minh (Native HLS PhimAPI & HHTQ HD)"
