@@ -10,3 +10,10 @@
 .cxx
 local.properties
 .vscode
+# Graphify (team knowledge graph) - chỉ commit graph.json + GRAPH_REPORT.md
+graphify-out/cache/
+graphify-out/graph.html
+graphify-out/manifest.json
+graphify-out/.graphify_*.json
+graphify-out/.graphify_root
+graphify-out/.graphify_labels.json.sig
