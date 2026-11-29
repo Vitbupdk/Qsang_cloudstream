@@ -1,0 +1,242 @@
+[
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/hhkungfu/icon.png",
+        "fileHash": "sha256-dead6f1b16571e8fb52dd1b93a625e1c947bc249fa481c958b7919ff41c71e09",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 26397,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "Hh3dProvider",
+        "description": "HH3D (hh3d.ad) \u2014 Ho\u1ea1t h\u00ecnh 3D Trung Qu\u1ed1c Vietsub (Direct HLS + PhimAPI/HHTQ fallback)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/Hh3dProvider.cs3",
+        "name": "Hh3dProvider"
+    },
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/hhhtq/icon.png",
+        "fileHash": "sha256-6a00a0a63ced47f3e0164f318e13dfd40311cd535710eb4a8d027ffa8d49b5b5",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 34290,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "HhhtqProvider",
+        "description": "HHHTQ (hhhtq.team) \u2014 Ho\u1ea1t h\u00ecnh Trung Qu\u1ed1c Vietsub (Dailymotion, Archive.org MP4 & PhimAPI/HHTQ HLS fallback)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HhhtqProvider.cs3",
+        "name": "HhhtqProvider"
+    },
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/hhkungfu/icon.png",
+        "fileHash": "sha256-334f1e113bc85dd3935fc4cb7cd9c09522a8e82ceeb2d8e5d382a4d2ebe889de",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 45301,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 2,
+        "internalName": "HhkungfuProvider",
+        "description": "HHKUNGFU (hhkungfu.ee) \u2014 Xem phim ho\u1ea1t h\u00ecnh 3D Kungfu Trung Qu\u1ed1c Vietsub & Thuy\u1ebft Minh (Native HLS PhimAPI & HHTQ HD)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HhkungfuProvider.cs3",
+        "name": "HhkungfuProvider"
+    },
+    {
+        "fileHash": "sha256-9e5382a197a298b96fe59c1f544a62e79f15aee4345127f16985ae87f27eaf13",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 45228,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "HhpandaProvider",
+        "description": "HHPanda (hhpanda.st) \u2014 Xem phim ho\u1ea1t h\u00ecnh 3D Trung Qu\u1ed1c Vietsub & Thuy\u1ebft Minh (Native HLS PhimAPI & HHTQ HD)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HhpandaProvider.cs3",
+        "name": "HhpandaProvider"
+    },
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/hhtqvietsub/icon.png",
+        "fileHash": "sha256-a0ce306872958b8f8b2bd42f91fb366091327813f0726ed03b91879bb7f9091d",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 32716,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "HhtqIoProvider",
+        "description": "HHTQ IO (hhtq.io) \u2014 Ho\u1ea1t h\u00ecnh Trung Qu\u1ed1c 3D Vietsub & Thuy\u1ebft Minh (YanHH3D Embed Decoder + PhimAPI/HHTQ fallback)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HhtqIoProvider.cs3",
+        "name": "HhtqIoProvider"
+    },
+    {
+        "fileHash": "sha256-470427c30490bb4564b35fc3ea12b6674bf0a6c034c8e3f4374f0f60727e9a1f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 45400,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "HhtqShProvider",
+        "description": "HHTQ 4K (hhtq.sh) \u2014 Xem phim ho\u1ea1t h\u00ecnh 3D Trung Qu\u1ed1c 4K Vietsub & Thuy\u1ebft Minh (Native HLS PhimAPI & HHTQ HD)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HhtqShProvider.cs3",
+        "name": "HhtqShProvider"
+    },
+    {
+        "fileHash": "sha256-b8f3897d2ff1010bb38fe8e81e6382ca1ac63a469eba7e03b42873c35265fda4",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 40970,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "HhtqVietsubProvider",
+        "description": "HHTQ Vietsub (hhtq.press) \u2014 Xem phim ho\u1ea1t h\u00ecnh 3D Trung Qu\u1ed1c Vietsub (Native MP4/HLS & PhimAPI)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HhtqVietsubProvider.cs3",
+        "name": "HhtqVietsubProvider"
+    },
+    {
+        "fileHash": "sha256-f8eabbcf4edc4c9cacf92462b1203281ae3fb55de8bb7a2e5516db6d026a26e3",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 45267,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "HoatHinh3dProvider",
+        "description": "HoatHinh3D (hoathinh3d.ee) \u2014 Xem phim ho\u1ea1t h\u00ecnh 3D Trung Qu\u1ed1c Vietsub & Thuy\u1ebft Minh (Native HLS PhimAPI & HHTQ HD)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HoatHinh3dProvider.cs3",
+        "name": "HoatHinh3dProvider"
+    },
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/hoathinh_ai_yt/icon.png",
+        "fileHash": "sha256-7392b41ffc703de25eb210c435586da0c01c9890185f5fd73d416a8246df2d5b",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 62054,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang",
+            "MuseAi"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "HoathinhAiYtProvider",
+        "description": "Ho\u1ea1t H\u00ecnh AI YouTube \u2014 Xem phim ho\u1ea1t h\u00ecnh AI Trung Qu\u1ed1c d\u00e0i t\u1eadp (Playlist, B\u1ea3n Full >= 20 ph\u00fat, Marathon, K\u00eanh tuy\u1ec3n ch\u1ecdn, 1080p/720p fMP4 HLS & Ph\u1ee5 \u0111\u1ec1 Ti\u1ebfng Vi\u1ec7t)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/HoathinhAiYtProvider.cs3",
+        "name": "HoathinhAiYtProvider"
+    },
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/kkphim/icon.png",
+        "fileHash": "sha256-48004e92551d53df75bfc53d9ceef258a27b0e7a5a617c3c893295860b5a48c2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 17972,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 1,
+        "internalName": "KkphimProvider",
+        "description": "KKPhim (phimapi.com) \u2014 Kho phim & ho\u1ea1t h\u00ecnh t\u1ed5ng h\u1ee3p Vietsub & Thuy\u1ebft Minh (Native HLS)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/KkphimProvider.cs3",
+        "name": "KkphimProvider"
+    },
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/yanhh3d/icon.png",
+        "fileHash": "sha256-cda49bc32f6367d088f6e670d7342989f8d96f59e0a72029476e9857241a8260",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Vitbupdk/Qsang_cloudstream",
+        "fileSize": 33219,
+        "status": 1,
+        "language": "vi",
+        "authors": [
+            "Qsang"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 1,
+        "internalName": "Yanhh3dProvider",
+        "description": "YanHH3D (yanhh3d.baby) \u2014 Ho\u1ea1t h\u00ecnh 3D & AI Trung Qu\u1ed1c Vietsub & Thuy\u1ebft Minh (Streamrpt HLS, FB MP4 & PhimAPI/HHTQ fallback)",
+        "url": "https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/builds/Yanhh3dProvider.cs3",
+        "name": "Yanhh3dProvider"
+    }
+]
