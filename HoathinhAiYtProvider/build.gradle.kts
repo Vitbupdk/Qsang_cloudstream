@@ -15,5 +15,5 @@ cloudstream {
 
     tvTypes = listOf("Anime", "AnimeMovie", "OVA")
     language = "vi"
-    iconUrl = "https://raw.githubusercontent.com/qsang2025/Qsang_vbook/feature/hoathinh-ai-yt-video/extensions/video/hoathinh_ai_yt/icon.png"
+    iconUrl = "https://raw.githubusercontent.com/Vitbupdk/Qsang_vbook/main/extensions/video/hoathinh_ai_yt/icon.png"
 }

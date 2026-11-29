@@ -7,7 +7,7 @@ Kho extension Cloudstream tiếng Việt — Phim, Hoạt hình 3D Trung Quốc,
 1. Mở ứng dụng **Cloudstream** → vào **Settings (Cài đặt)** → **Extensions (Tiện ích mở rộng)** → **Add repository (Thêm kho lưu trữ)**.
 2. Nhập đường dẫn sau vào ô **Repository URL**:
    ```
-   https://raw.githubusercontent.com/qsang2025/Qsang_cloudstream/master/repo.json
+   https://raw.githubusercontent.com/Vitbupdk/Qsang_cloudstream/master/repo.json
    ```
 3. Nhấn **Add (Thêm)** và cài đặt các nguồn phim trong danh sách.
 
